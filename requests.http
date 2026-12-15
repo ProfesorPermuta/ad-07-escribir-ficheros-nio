@@ -1,0 +1,44 @@
+### writeString (sobrescribe)
+POST http://localhost:8080/escritura/texto
+Content-Type: text/plain
+
+Hola desde NIO
+
+### APPEND (ejecútalo varias veces)
+POST http://localhost:8080/escritura/append
+Content-Type: text/plain
+
+Nueva línea de log
+
+### CREATE_NEW (la 2ª vez devuelve 409)
+POST http://localhost:8080/escritura/solo-si-no-existe
+Content-Type: text/plain
+
+Contenido único
+
+### Files.write con lista
+POST http://localhost:8080/escritura/lineas
+Content-Type: application/json
+
+["uno", "dos", "tres"]
+
+### BufferedWriter
+POST http://localhost:8080/escritura/buffered?filas=5000
+
+### Guardar CSV
+POST http://localhost:8080/escritura/csv
+Content-Type: application/json
+
+[{"nombre":"Ana","email":"ana@mail.com","edad":30},{"nombre":"Luis","email":"luis@mail.com","edad":25}]
+
+### Latin1
+POST http://localhost:8080/escritura/latin1
+Content-Type: text/plain; charset=UTF-8
+
+Niño y año
+
+### Copiar
+POST http://localhost:8080/escritura/copiar
+
+### Borrar
+DELETE http://localhost:8080/escritura/texto-copia.txt
