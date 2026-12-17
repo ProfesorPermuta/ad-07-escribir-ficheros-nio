@@ -5,16 +5,21 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 
 /**
  * Repaso 07: escribir ficheros con NIO. Todo se escribe dentro de la carpeta salida/.
@@ -46,13 +51,15 @@ public class EscrituraController {
 
     // CREATE_NEW: falla si el fichero ya existe (no pisa nada)
     @PostMapping("/solo-si-no-existe")
-    public ResponseEntity<String> soloSiNoExiste(@RequestBody String contenido) throws IOException {
+    public String soloSiNoExiste(@RequestBody String contenido, HttpServletResponse response) throws IOException {
         Files.createDirectories(SALIDA);
         try {
             Files.writeString(SALIDA.resolve("unico.txt"), contenido, StandardOpenOption.CREATE_NEW);
-            return ResponseEntity.status(HttpStatus.CREATED).body("Creado");
+            response.setStatus(HttpStatus.CREATED.value());
+            return "Creado";
         } catch (FileAlreadyExistsException e) {
-            return ResponseEntity.status(HttpStatus.CONFLICT).body("El fichero ya existe: " + e.getMessage());
+            response.setStatus(HttpStatus.CONFLICT.value());
+            return "El fichero ya existe: " + e.getMessage();
         }
     }
 
@@ -109,22 +116,30 @@ public class EscrituraController {
     public Map<String, Object> copiar() throws IOException {
         Path origen = SALIDA.resolve("texto.txt");
         if (!Files.exists(origen)) {
-            return Map.of("error", "Primero llama a POST /escritura/texto");
+            throw new NoSuchFileException(null, null, "Primero llama a POST /escritura/texto");
         }
         Path copia = SALIDA.resolve("texto-copia.txt");
         Files.copy(origen, copia, StandardCopyOption.REPLACE_EXISTING);
         return Map.of("copiado", copia.toString());
     }
 
+    @ExceptionHandler(NoSuchFileException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public ErrorResponse noExiste(NoSuchFileException ex, HttpServletRequest req) {
+        return new ErrorResponse(HttpStatus.NOT_FOUND.value(), HttpStatus.NOT_FOUND.getReasonPhrase(),
+                ex.getReason(), req.getRequestURI(), LocalDateTime.now());
+    }
+
     @DeleteMapping("/{nombre}")
-    public ResponseEntity<Void> borrar(@PathVariable String nombre) throws IOException {
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void borrar(@PathVariable String nombre) throws IOException {
         // normalize + startsWith evita salirse de la carpeta salida/ con "../"
         Path ruta = SALIDA.resolve(nombre).normalize();
         if (!ruta.startsWith(SALIDA)) {
-            return ResponseEntity.badRequest().build();
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         }
-        return Files.deleteIfExists(ruta)
-                ? ResponseEntity.noContent().build()
-                : ResponseEntity.notFound().build();
+        if (!Files.deleteIfExists(ruta)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
     }
 }
